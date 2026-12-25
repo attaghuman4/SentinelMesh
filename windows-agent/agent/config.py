@@ -56,7 +56,7 @@ def load_config(path: Path | None = None) -> AgentConfig:
     values: dict = {}
     if path.is_file():
         try:
-            values = json.loads(path.read_text(encoding="utf-8"))
+            values = json.loads(path.read_text(encoding="utf-8-sig"))
         except json.JSONDecodeError as exc:
             raise ConfigError(f"{path.name} is not valid JSON: {exc}") from exc
     known = AgentConfig.__dataclass_fields__.keys()
