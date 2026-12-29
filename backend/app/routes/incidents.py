@@ -32,13 +32,18 @@ def get_incident(incident_id: str, db: Session = Depends(get_db), _user: User = 
     return incident_detail(db, incident)
 
 
-@router.patch("/incidents/{incident_id}/status", response_model=schemas.IncidentDetail)
+# PATCH is the REST verb; POST is accepted too because some Android HTTP stacks refuse PATCH.
+@router.api_route("/incidents/{incident_id}/status", methods=["PATCH", "POST"], response_model=schemas.IncidentDetail)
 def update_status(
     incident_id: str,
     body: schemas.StatusUpdate,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
+    if not user.is_admin:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "View-only accounts can review incidents but cannot change their status."
+        )
     incident = db.get(Incident, incident_id)
     if incident is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Incident not found.")

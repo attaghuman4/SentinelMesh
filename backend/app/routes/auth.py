@@ -27,7 +27,9 @@ def login(
     if not valid or user is None or not user.enabled:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid username or password.")
     token, expires = create_user_token(user.id, settings.jwt_secret, settings.token_expire_minutes)
-    return schemas.TokenResponse(access_token=token, expires_at=expires, username=user.username)
+    return schemas.TokenResponse(
+        access_token=token, expires_at=expires, username=user.username, is_admin=user.is_admin
+    )
 
 
 @router.get("/me", response_model=schemas.UserOut)

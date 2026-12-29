@@ -75,10 +75,24 @@ Open **Notepad** on the laptop. Within about 5 seconds the agent logs it, the ba
 
 See **[docs/demo.md](docs/demo.md)** for the full presentation script.
 
+## Sharing the app with others (public link)
+
+`.\scripts\start-tunnel.ps1` creates a temporary `https://….trycloudflare.com` link to your backend.
+Give people the APK, the link and a **view-only** account (`.\scripts\create-user.ps1 friend -Viewer`).
+For the fastest connections use Same Wi-Fi mode (`start-backend-lan.ps1`) or ngrok (`start-tunnel-ngrok.ps1`;
+a free account gives a link that never changes). If Cloudflare times out on your network, use the backup `.\scripts\start-tunnel-ssh.ps1` (localhost.run over
+the SSH built into Windows). View-only users can review incidents but cannot change them. Full guide and risks:
+[docs/sharing.md](docs/sharing.md).
+
+## Performance
+
+`backend\.venv\Scripts\python backend\benchmark.py` measures the API with 20,000 events: every screen
+responds in about 5 ms (median) and 100 events are ingested in about 61 ms. See docs/test-report.md.
+
 ## Running tests
 
 ```powershell
-.\scripts\run-tests.ps1      # backend (51 tests) + agent (27 tests)
+.\scripts\run-tests.ps1      # backend (58 tests) + agent (27 tests)
 ```
 
 Android unit tests: in Android Studio, right-click `app/src/test` → **Run Tests**, or `.\gradlew test`

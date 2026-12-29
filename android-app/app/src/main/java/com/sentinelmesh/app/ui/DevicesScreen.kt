@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
@@ -62,6 +64,8 @@ fun DevicesScreen(repository: Repository) {
 private fun DeviceCard(device: Device) {
     SectionCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            StatusDot(statusColor(device.status), 12.dp)
+            Spacer(Modifier.width(10.dp))
             Text(
                 device.displayName,
                 style = MaterialTheme.typography.titleMedium,
@@ -80,7 +84,14 @@ private fun DeviceCard(device: Device) {
         if (device.collectors.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
             Text("Collectors", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-            device.collectors.forEach { (name, state) -> LabelValue(name, state) }
+            device.collectors.forEach { (name, state) ->
+                Row(Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    StatusDot(collectorColor(state), 8.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Text(name.replace('_', ' '), fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    Text(state, color = collectorColor(state), fontSize = 13.sp)
+                }
+            }
         }
     }
 }

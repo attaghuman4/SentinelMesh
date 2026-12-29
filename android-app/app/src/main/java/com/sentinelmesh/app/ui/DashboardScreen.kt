@@ -1,8 +1,18 @@
 package com.sentinelmesh.app.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -59,6 +69,7 @@ private fun DashboardContent(d: Dashboard, onOpenIncident: (String) -> Unit) {
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        item { StatusBanner(d) }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 StatTile("Open incidents", d.openIncidents.toString(), Teal, Modifier.weight(1f))
@@ -71,10 +82,13 @@ private fun DashboardContent(d: Dashboard, onOpenIncident: (String) -> Unit) {
             }
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StatTile("HIGH", (d.openBySeverity["HIGH"] ?: 0).toString(), SevHigh, Modifier.weight(1f))
-                StatTile("MEDIUM", (d.openBySeverity["MEDIUM"] ?: 0).toString(), SevMedium, Modifier.weight(1f))
-                StatTile("LOW", (d.openBySeverity["LOW"] ?: 0).toString(), SevLow, Modifier.weight(1f))
+            SectionCard {
+                SectionTitle("Open incidents by severity")
+                SeverityBar(
+                    high = d.openBySeverity["HIGH"] ?: 0,
+                    medium = d.openBySeverity["MEDIUM"] ?: 0,
+                    low = d.openBySeverity["LOW"] ?: 0,
+                )
             }
         }
         item {
@@ -97,6 +111,78 @@ private fun DashboardContent(d: Dashboard, onOpenIncident: (String) -> Unit) {
                 IncidentCard(incident) { onOpenIncident(incident.id) }
             }
         }
+    }
+}
+
+/** Large "All clear" / "N need attention" card at the top of the dashboard. */
+@Composable
+private fun StatusBanner(d: Dashboard) {
+    val high = d.openBySeverity["HIGH"] ?: 0
+    val medium = d.openBySeverity["MEDIUM"] ?: 0
+    val clear = d.openIncidents == 0
+    val color = when {
+        clear -> Ok
+        high > 0 -> SevHigh
+        medium > 0 -> SevMedium
+        else -> SevLow
+    }
+    val title = if (clear) "All clear" else "${d.openIncidents} incident${if (d.openIncidents == 1) "" else "s"} need attention"
+    val subtitle = if (clear) {
+        "No open incidents · ${d.devicesOnline}/${d.devicesTotal} devices online"
+    } else {
+        "${if (high > 0) "$high high · " else ""}${d.devicesOnline}/${d.devicesTotal} devices online · tap an incident below"
+    }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = CardColor),
+        border = BorderStroke(1.dp, color.copy(alpha = 0.5f)),
+        shape = RoundedCornerShape(16.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Brush.horizontalGradient(listOf(color.copy(alpha = 0.22f), Color.Transparent)))
+                .padding(18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconBubble(if (clear) Icons.Filled.CheckCircle else Icons.Filled.Warning, color, 52.dp)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = color)
+                Spacer(Modifier.height(2.dp))
+                Text(subtitle, color = TextMuted, fontSize = 13.sp)
+            }
+        }
+    }
+}
+
+/** Proportional HIGH / MEDIUM / LOW bar with a legend (labels, not colour alone). */
+@Composable
+private fun SeverityBar(high: Int, medium: Int, low: Int) {
+    val total = high + medium + low
+    Row(
+        modifier = Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp)).background(Outline),
+    ) {
+        if (total > 0) {
+            if (high > 0) Box(Modifier.weight(high.toFloat()).fillMaxHeight().background(SevHigh))
+            if (medium > 0) Box(Modifier.weight(medium.toFloat()).fillMaxHeight().background(SevMedium))
+            if (low > 0) Box(Modifier.weight(low.toFloat()).fillMaxHeight().background(SevLow))
+        }
+    }
+    Spacer(Modifier.height(10.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        LegendItem("High", high, SevHigh)
+        LegendItem("Medium", medium, SevMedium)
+        LegendItem("Low", low, SevLow)
+    }
+}
+
+@Composable
+private fun LegendItem(label: String, count: Int, color: Color) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        StatusDot(color)
+        Spacer(Modifier.width(6.dp))
+        Text("$label $count", fontSize = 13.sp)
     }
 }
 

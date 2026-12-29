@@ -1,6 +1,9 @@
 """Administration commands.
 
-    python -m app.cli create-user <username>        (asks for the password)
+    python -m app.cli create-user <username>        (administrator; asks for the password)
+    python -m app.cli create-user <username> --viewer   (view-only account for sharing)
+    python -m app.cli list-users
+    python -m app.cli disable-user <username>   /   enable-user <username>
     python -m app.cli enroll-device "<name>" [--os "Windows 11"]
     python -m app.cli list-devices
     python -m app.cli revoke-device <device_id>
@@ -22,12 +25,12 @@ from .services import device_status, purge_old_events
 
 
 def _session(settings: Settings):
-    engine = make_engine(settings.database_url)
+    engine = make_engine(settings.database_url, write_first=True)
     Base.metadata.create_all(engine)
     return make_session_factory(engine)()
 
 
-def create_user(settings: Settings, username: str, password: str | None) -> int:
+def create_user(settings: Settings, username: str, password: str | None, viewer: bool = False) -> int:
     db = _session(settings)
     if db.scalar(select(User).where(User.username == username)):
         print(f"User '{username}' already exists.")
@@ -41,9 +44,39 @@ def create_user(settings: Settings, username: str, password: str | None) -> int:
     if problems:
         print("Password must have: " + ", ".join(problems) + ".")
         return 1
-    db.add(User(username=username, password_hash=hash_password(password), is_admin=True))
+    db.add(User(username=username, password_hash=hash_password(password), is_admin=not viewer))
     db.commit()
-    print(f"Created administrator '{username}'.")
+    if viewer:
+        print(f"Created view-only user '{username}' (can review incidents, cannot change them).")
+    else:
+        print(f"Created administrator '{username}'.")
+    return 0
+
+
+def list_users(settings: Settings) -> int:
+    db = _session(settings)
+    users = list(db.scalars(select(User).order_by(User.created_at)))
+    if not users:
+        print("No users.")
+    for u in users:
+        role = "administrator" if u.is_admin else "view-only"
+        state = "enabled" if u.enabled else "DISABLED"
+        print(f"{u.username:<20} {role:<14} {state}")
+    return 0
+
+
+def set_user_enabled(settings: Settings, username: str, enabled: bool) -> int:
+    db = _session(settings)
+    user = db.scalar(select(User).where(User.username == username))
+    if user is None:
+        print(f"User '{username}' not found.")
+        return 1
+    user.enabled = enabled
+    db.commit()
+    if enabled:
+        print(f"Enabled '{username}'.")
+    else:
+        print(f"Disabled '{username}'. Their sign-in stops working immediately.")
     return 0
 
 
@@ -88,6 +121,12 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("create-user", help="create the administrator account")
     p.add_argument("username")
     p.add_argument("--password", help=argparse.SUPPRESS)  # for automated tests only
+    p.add_argument("--viewer", action="store_true", help="view-only account (cannot change incidents)")
+    sub.add_parser("list-users")
+    p = sub.add_parser("disable-user")
+    p.add_argument("username")
+    p = sub.add_parser("enable-user")
+    p.add_argument("username")
     p = sub.add_parser("enroll-device", help="register an endpoint and print its agent token")
     p.add_argument("name")
     p.add_argument("--os", default="Windows")
@@ -99,7 +138,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     settings = Settings.from_env()
     if args.command == "create-user":
-        return create_user(settings, args.username, args.password)
+        return create_user(settings, args.username, args.password, args.viewer)
+    if args.command == "list-users":
+        return list_users(settings)
+    if args.command in ("disable-user", "enable-user"):
+        return set_user_enabled(settings, args.username, args.command == "enable-user")
     if args.command == "enroll-device":
         return enroll_device(settings, args.name, args.os)
     if args.command == "list-devices":

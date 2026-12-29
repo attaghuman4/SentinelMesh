@@ -128,3 +128,17 @@ def test_retention_keeps_incident_evidence(client, user_headers, device, app, se
     assert removed == 1
     remaining = db.query(Event).all()
     assert len(remaining) == 1 and remaining[0].metadata_json["process_name"] == "notepad.exe"
+
+
+def test_status_change_also_accepts_post(client, user_headers, device):
+    _, agent = device
+    incident_id = make_incident(client, agent)
+    r = client.post(f"/api/v1/incidents/{incident_id}/status", json={"status": "RESOLVED", "note": "via POST"}, headers=user_headers)
+    assert r.status_code == 200 and r.json()["status"] == "RESOLVED"
+
+
+def test_large_responses_are_compressed(client, user_headers):
+    r = client.get("/api/v1/rules", headers={**user_headers, "Accept-Encoding": "gzip"})
+    assert r.status_code == 200
+    assert r.headers.get("content-encoding") == "gzip"
+    assert len(r.json()) == 5  # httpx decompresses transparently

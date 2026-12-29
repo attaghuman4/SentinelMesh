@@ -218,15 +218,22 @@ def ingest_events(
                 f"Event {item.client_event_id} has observed_at in the future; check the endpoint clock."
             )
 
+    # One query finds every already-stored event of this batch (instead of one query per event).
+    batch_ids = [str(item.client_event_id) for item in batch.events]
+    known: dict[str, str] = dict(
+        db.execute(
+            select(Event.client_event_id, Event.id).where(
+                Event.device_id == device.id, Event.client_event_id.in_(batch_ids)
+            )
+        ).all()
+    )
+
     for item in batch.events:
         client_id = str(item.client_event_id)
-        existing = db.scalar(
-            select(Event).where(Event.device_id == device.id, Event.client_event_id == client_id)
-        )
-        if existing is not None:
+        if client_id in known:
             duplicates += 1
             results.append(
-                schemas.EventResult(client_event_id=client_id, status="duplicate", event_id=existing.id)
+                schemas.EventResult(client_event_id=client_id, status="duplicate", event_id=known[client_id])
             )
             continue
 
@@ -265,6 +272,7 @@ def ingest_events(
             continue
 
         accepted += 1
+        known[client_id] = event.id  # a repeat later in the same batch is a duplicate
         results.append(
             schemas.EventResult(
                 client_event_id=client_id, status="accepted", event_id=event.id, incident_ids=incident_ids

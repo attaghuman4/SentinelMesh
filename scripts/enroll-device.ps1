@@ -7,7 +7,8 @@ $root = Split-Path -Parent $PSScriptRoot
 $backend = Join-Path $root "backend"
 $agentDir = Join-Path $root "windows-agent"
 
-Set-Location $backend
+Push-Location $backend
+try {
 $os = (Get-CimInstance Win32_OperatingSystem).Caption
 $output = & (Join-Path $backend ".venv\Scripts\python.exe") -m app.cli enroll-device $Name --os $os
 if ($LASTEXITCODE -ne 0) { throw "Enrollment failed" }
@@ -21,3 +22,6 @@ $json = $config | ConvertTo-Json
 
 ($output | Where-Object { $_ -notlike "smagent_*" -and $_ -notlike "Agent token*" }) | ForEach-Object { Write-Host $_ }
 Write-Host "Agent token saved to windows-agent\agent.local.json (not tracked by Git; not shown again)."
+} finally {
+    Pop-Location  # always return to the folder you started in
+}

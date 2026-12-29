@@ -4,5 +4,9 @@
 param([Parameter(Mandatory = $true)][string]$Scenario)
 $ErrorActionPreference = "Stop"
 $agentDir = Join-Path (Split-Path -Parent $PSScriptRoot) "windows-agent"
-Set-Location $agentDir
+Push-Location $agentDir
+try {
 & (Join-Path $agentDir ".venv\Scripts\python.exe") -m agent simulate $Scenario
+} finally {
+    Pop-Location  # always return to the folder you started in
+}

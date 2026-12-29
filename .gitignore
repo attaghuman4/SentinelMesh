@@ -30,6 +30,9 @@ android-app/.kotlin/
 *.keystore
 *.jks
 
+# Downloaded tools (cloudflared)
+tools/
+
 # Editors and OS
 .vscode/
 .idea/

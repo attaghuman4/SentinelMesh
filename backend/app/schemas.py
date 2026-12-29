@@ -57,6 +57,7 @@ class TokenResponse(OutModel):
     token_type: str = "bearer"
     expires_at: datetime
     username: str
+    is_admin: bool
 
 
 class UserOut(OutModel):

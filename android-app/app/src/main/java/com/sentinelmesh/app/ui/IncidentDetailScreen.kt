@@ -1,7 +1,11 @@
 package com.sentinelmesh.app.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -34,6 +38,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sentinelmesh.app.data.IncidentDetail
 import com.sentinelmesh.app.data.Repository
 import com.sentinelmesh.app.data.Transitions
+import com.sentinelmesh.app.ui.theme.Outline
 import com.sentinelmesh.app.ui.theme.SevHigh
 import com.sentinelmesh.app.ui.theme.SevMedium
 import com.sentinelmesh.app.ui.theme.Teal
@@ -57,6 +62,8 @@ fun IncidentDetailScreen(repository: Repository, incidentId: String, onBack: () 
     val updating by vm.updating.collectAsState()
     val actionError by vm.actionError.collectAsState()
     var pendingStatus by remember { mutableStateOf<String?>(null) }
+    val session by repository.session.collectAsState()
+    val canEdit = session?.isAdmin == true
     PollWhileVisible(intervalMs = 30_000) { vm.refresh() }
 
     Column(Modifier.fillMaxSize()) {
@@ -67,6 +74,7 @@ fun IncidentDetailScreen(repository: Repository, incidentId: String, onBack: () 
             is UiState.Success -> DetailContent(
                 detail = s.data,
                 updating = updating,
+                canEdit = canEdit,
                 actionError = actionError,
                 onAction = { pendingStatus = it },
             )
@@ -92,6 +100,7 @@ fun IncidentDetailScreen(repository: Repository, incidentId: String, onBack: () 
 private fun DetailContent(
     detail: IncidentDetail,
     updating: Boolean,
+    canEdit: Boolean,
     actionError: String?,
     onAction: (String) -> Unit,
 ) {
@@ -135,7 +144,14 @@ private fun DetailContent(
                     Text(actionError, color = SevHigh, fontSize = 13.sp)
                     Spacer(Modifier.height(8.dp))
                 }
-                Transitions.from(inc.status).forEachIndexed { index, target ->
+                if (!canEdit) {
+                    Text(
+                        "View-only account: you can review this incident, but only an administrator can change its status.",
+                        color = TextMuted,
+                        fontSize = 13.sp,
+                    )
+                }
+                if (canEdit) Transitions.from(inc.status).forEachIndexed { index, target ->
                     val label = actionLabel(target, inc.status)
                     if (index == 0) {
                         Button(onClick = { onAction(target) }, enabled = !updating, modifier = Modifier.fillMaxWidth()) { Text(label) }
@@ -184,16 +200,32 @@ private fun DetailContent(
         item {
             SectionCard {
                 SectionTitle("Timeline")
+                val lastIndex = detail.history.size - 1
                 detail.history.forEachIndexed { i, h ->
-                    if (i > 0) HorizontalDivider(Modifier.padding(vertical = 8.dp))
                     val change = if (h.previousStatus == null || h.previousStatus == h.newStatus) {
                         prettyStatus(h.newStatus)
                     } else {
                         "${prettyStatus(h.previousStatus)} → ${prettyStatus(h.newStatus)}"
                     }
-                    Text(change, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                    Text("${formatTime(h.createdAt)} · ${h.username ?: "system"}", color = TextMuted, fontSize = 12.sp)
-                    if (h.note.isNotBlank()) Text(h.note, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                        // Dot and connecting line
+                        Column(
+                            modifier = Modifier.width(18.dp).fillMaxHeight(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Spacer(Modifier.height(4.dp))
+                            StatusDot(statusColor(h.newStatus), 12.dp)
+                            if (i < lastIndex) {
+                                Box(Modifier.width(2.dp).weight(1f).background(Outline))
+                            }
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f).padding(bottom = if (i < lastIndex) 16.dp else 0.dp)) {
+                            Text(change, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Text("${formatTime(h.createdAt)} · ${h.username ?: "system"}", color = TextMuted, fontSize = 12.sp)
+                            if (h.note.isNotBlank()) Text(h.note, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
+                        }
+                    }
                 }
             }
         }

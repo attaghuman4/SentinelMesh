@@ -1,6 +1,7 @@
 package com.sentinelmesh.app.data
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -17,11 +18,31 @@ class ApiException(val httpCode: Int, message: String) : Exception(message)
  */
 class ApiClient(private val baseUrlProvider: () -> String) {
 
+    /**
+     * Sends a request. Reads (GET) are retried once after a network failure, which
+     * smooths over brief drops on slow public tunnels. Writes are never retried
+     * automatically, so a status change can't be applied twice.
+     */
     private suspend fun request(
         method: String,
         path: String,
         token: String?,
         body: JSONObject? = null,
+    ): String {
+        try {
+            return send(method, path, token, body)
+        } catch (e: ApiException) {
+            if (e.httpCode != 0 || method != "GET" || e.message?.startsWith("Invalid") == true) throw e
+        }
+        delay(1_000)
+        return send(method, path, token, body)
+    }
+
+    private suspend fun send(
+        method: String,
+        path: String,
+        token: String?,
+        body: JSONObject?,
     ): String = withContext(Dispatchers.IO) {
         val base = baseUrlProvider().trimEnd('/')
         val connection = try {
@@ -31,9 +52,12 @@ class ApiClient(private val baseUrlProvider: () -> String) {
         }
         try {
             connection.requestMethod = method
-            connection.connectTimeout = 8_000
-            connection.readTimeout = 10_000
+            // Generous timeouts: free public tunnels can add several seconds of delay.
+            connection.connectTimeout = 15_000
+            connection.readTimeout = 30_000
             connection.setRequestProperty("Accept", "application/json")
+            // ngrok free links show a warning page to browsers; this header skips it for the app.
+            connection.setRequestProperty("ngrok-skip-browser-warning", "1")
             if (token != null) connection.setRequestProperty("Authorization", "Bearer $token")
             if (body != null) {
                 connection.doOutput = true
@@ -42,17 +66,19 @@ class ApiClient(private val baseUrlProvider: () -> String) {
             }
             val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            // Reading the body to the end and closing it lets Android reuse the same
+            // connection (and its HTTPS handshake) for the next request: much faster
+            // over a tunnel than opening a new connection every time.
             val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
             if (code !in 200..299) throw ApiException(code, JsonParsers.errorMessage(text, code))
             text
         } catch (e: IOException) {
+            connection.disconnect()
             throw ApiException(
                 0,
-                "Cannot reach the backend at $base. Check that it is running and that " +
-                    "'adb reverse tcp:8000 tcp:8000' is active."
+                "Cannot reach the backend at $base. Check the address, and that the backend " +
+                    "(and the tunnel or USB connection) is running."
             )
-        } finally {
-            connection.disconnect()
         }
     }
 
@@ -83,7 +109,8 @@ class ApiClient(private val baseUrlProvider: () -> String) {
 
     suspend fun updateStatus(token: String, id: String, status: String, note: String): IncidentDetail {
         val body = JSONObject().put("status", status).put("note", note)
-        return JsonParsers.incidentDetail(JSONObject(request("PATCH", "/incidents/${enc(id)}/status", token, body)))
+        // POST (not PATCH): some Android versions' HttpURLConnection refuse PATCH.
+        return JsonParsers.incidentDetail(JSONObject(request("POST", "/incidents/${enc(id)}/status", token, body)))
     }
 
     suspend fun rules(token: String): List<Rule> =

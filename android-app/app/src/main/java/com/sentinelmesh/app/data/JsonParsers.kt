@@ -30,6 +30,7 @@ object JsonParsers {
         accessToken = json.req("access_token"),
         username = json.req("username"),
         expiresAt = json.req("expires_at"),
+        isAdmin = json.optBoolean("is_admin", false),
     )
 
     fun device(json: JSONObject) = Device(

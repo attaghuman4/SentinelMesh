@@ -3,7 +3,8 @@
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $backend = Join-Path $root "backend"
-Set-Location $backend
+Push-Location $backend
+try {
 
 $py = if (Get-Command py -ErrorAction SilentlyContinue) { "py" } else { "python" }
 if (-not (Test-Path ".venv")) {
@@ -29,3 +30,6 @@ Write-Host "Backend ready. Next:"
 Write-Host "  1) Create your login:   .\scripts\create-user.ps1 atta"
 Write-Host "  2) Enroll this laptop:  .\scripts\enroll-device.ps1 'Atta-Laptop'"
 Write-Host "  3) Start the backend:   .\scripts\start-backend.ps1"
+} finally {
+    Pop-Location  # always return to the folder you started in
+}

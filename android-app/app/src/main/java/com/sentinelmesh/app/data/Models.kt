@@ -1,6 +1,6 @@
 package com.sentinelmesh.app.data
 
-data class LoginResult(val accessToken: String, val username: String, val expiresAt: String)
+data class LoginResult(val accessToken: String, val username: String, val expiresAt: String, val isAdmin: Boolean)
 
 data class Device(
     val id: String,

@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-data class Session(val username: String, val token: String)
+data class Session(val username: String, val token: String, val isAdmin: Boolean)
 
 /**
  * Single source of truth for the session and all backend calls.
@@ -31,7 +31,7 @@ class Repository(context: Context) {
     suspend fun login(username: String, password: String) {
         val result = api.login(username.trim(), password)
         prefs.edit().putString(KEY_USER, result.username).apply()
-        _session.value = Session(result.username, result.accessToken)
+        _session.value = Session(result.username, result.accessToken, result.isAdmin)
     }
 
     fun logout() {

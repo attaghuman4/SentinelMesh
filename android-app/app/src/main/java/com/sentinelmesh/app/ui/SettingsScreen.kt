@@ -43,6 +43,7 @@ fun SettingsScreen(repository: Repository) {
                 SectionCard {
                     SectionTitle("Account")
                     LabelValue("Signed in as", session?.username ?: "-")
+                    LabelValue("Role", if (session?.isAdmin == true) "Administrator" else "View-only")
                     LabelValue("Backend", repository.backendUrl)
                     Spacer(Modifier.height(12.dp))
                     OutlinedButton(onClick = { repository.logout() }, modifier = Modifier.fillMaxWidth()) {

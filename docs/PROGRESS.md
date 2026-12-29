@@ -1,16 +1,16 @@
 # Progress
 
-Last updated: 25 December 2026. Deadline: Sunday morning (27 December 2026) demo.
+Last updated: 27 December 2026. Deadline: 27 December 2026 (night).
 
 | Phase | Status | Evidence |
 |---|---|---|
 | 0 Environment and repository | Done | Repository scaffold, `.gitignore`, `.env.example`, docs, scripts |
 | 1 Backend vertical slice | Done | Health, login, enrollment, ingestion, DEMO-001, incident detail; tests pass |
 | 2 Backend MVP | Done | Incident list/filter, dashboard, heartbeat, transitions + history, 5 rules, retention, rate limits; **51 tests pass** |
-| 3 Windows agent | Done (Windows run pending) | Process + startup collectors, queue/retry, heartbeat, simulation; **27 tests pass**; live run in build workspace raised DEMO-001 from a real process |
-| 4 Android app | Code complete, **not yet built** | Kotlin/Compose app with all MVP screens; data layer compile-checked with Kotlin 2.0.21; Gradle build must run in Android Studio |
-| 5 Integration and evaluation | Partly done | Live backend+agent run, latency measured, secret scan clean. Phone end-to-end pending |
-| 6 Optional polish | Not started | |
+| 3 Windows agent | Done, verified on Windows | Process + startup collectors, queue/retry, heartbeat, simulation; **27 tests pass**; live run in build workspace raised DEMO-001 from a real process |
+| 4 Android app | Done, built and installed on a Samsung phone | UI polish (status banner, severity bar, timeline) and view-only mode added |
+| 5 Integration and evaluation | Done | End to end on laptop + phone over USB and over a public HTTPS link; benchmark recorded |
+| 6 Optional polish | Done | Sharing via public link, view-only accounts, gzip, faster ingest, network retry |
 | 7 Delivery | Not started | APK, tagged release, optional GitHub push (needs approval) |
 
 ## Next task
